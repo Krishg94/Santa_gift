@@ -1,0 +1,27 @@
+begin;
+create schema santa_archive;
+revoke all on schema santa_archive from public;
+-- Preserve past accounting and prior copy without exposing either via the app.
+create table santa_archive.campaign_copy as select year,announcement,content from campaigns;
+alter table santa_archive.campaign_copy enable row level security;
+alter table contributions set schema santa_archive;
+alter table payment_transactions set schema santa_archive;
+alter table financial_ledger set schema santa_archive;
+alter table charitable_expenses set schema santa_archive;
+alter table expense_receipts set schema santa_archive;
+alter table commercial_sponsors set schema santa_archive;
+alter table commercial_revenue set schema santa_archive;
+alter table campaigns drop column donations, add column publish_spending boolean not null default false;
+update campaigns set content='{}',announcement='';
+alter type wish_state rename value 'Awaiting funding' to 'Planning fulfilment';
+create table personal_expenses(id uuid primary key default gen_random_uuid(),wish uuid not null references wishes,amount bigint not null check(amount>0),description text not null,reference text not null unique,path text,created timestamptz default now());
+create index expenses_wish on personal_expenses(wish);
+create table brands(id uuid primary key default gen_random_uuid(),name text not null unique,created timestamptz default now());
+create table offers(id uuid primary key default gen_random_uuid(),brand uuid not null references brands on delete cascade,product text not null,category text not null,description text not null,image text,url text not null check(url like 'https://%'),kind text not null check(kind in ('Editorial','Affiliate','Sponsored')),original bigint check(original>0),price bigint check(price>0),discount int check(discount between 1 and 100),coupon text,expires date,featured boolean not null default false,guide text,published boolean not null default false,clicks bigint not null default 0,created timestamptz default now(),check(original is null or price is null or original>=price));
+create index active_offers on offers(published,expires);
+create table commercial_revenue(id uuid primary key default gen_random_uuid(),brand_name text not null,year int references campaigns,amount bigint not null check(amount>0),description text not null,created timestamptz default now());
+alter table brands enable row level security;
+alter table offers enable row level security;
+alter table commercial_revenue enable row level security;
+alter table personal_expenses enable row level security;
+commit;
