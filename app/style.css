@@ -68,7 +68,7 @@ nav,
 }
 header .wrap {
   width: min(90%, 1480px);
-  height: 86px;
+  min-height: 86px;
   justify-content: space-between;
 }
 .logo {
@@ -85,7 +85,7 @@ footer small {
   color: var(--gold);
 }
 nav {
-  gap: clamp(19px, 2.35vw, 46px);
+  gap: clamp(15px, 1.8vw, 36px);
   font-size: clamp(13px, 1vw, 16px);
   font-weight: 650;
 }
@@ -109,6 +109,10 @@ nav a[aria-current]:not(.btn):after {
 }
 .btn {
   display: inline-flex;
+  max-width: 100%;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
   justify-content: center;
   padding: 0 28px;
   min-height: 55px;
@@ -157,7 +161,6 @@ nav .btn {
   font-size: inherit;
   min-height: 44px;
   padding: 0 21px;
-  margin-left: 1vw;
 }
 .hero {
   position: relative;
@@ -227,7 +230,7 @@ h1 {
 }
 .hero em {
   font-weight: 550;
-  white-space: nowrap;
+  white-space: normal;
 }
 h2 {
   font-size: clamp(40px, 4vw, 70px);
@@ -376,15 +379,6 @@ p {
   display: block;
   font: 600 44px/1.3 var(--serif);
 }
-progress {
-  width: 100%;
-  accent-color: #216547;
-  height: 8px;
-}
-.counts {
-  margin: 18px auto;
-  font-weight: 800;
-}
 small {
   display: block;
   font-size: 13px;
@@ -401,8 +395,7 @@ small {
   gap: 7%;
   align-items: center;
 }
-.split img,
-.cards img {
+.split img {
   border-radius: 12px;
   width: 100%;
   object-fit: cover;
@@ -412,10 +405,7 @@ small {
   grid-template-columns: repeat(3, 1fr);
   text-align: left;
 }
-.cards img {
-  min-height: 0;
-  margin-bottom: 18px;
-}
+
 .steps svg {
   color: var(--gold);
 }
@@ -465,7 +455,7 @@ footer {
 }
 .foot > div:not(:first-child) a {
   display: block;
-  padding: 4px 0;
+  padding: 6px 0;
 }
 footer small {
   border-top: 1px solid #ebcb8955;
@@ -478,7 +468,7 @@ details {
 }
 summary {
   font-weight: 750;
-  padding: 7px 0;
+  padding: 9px 0;
 }
 details[open] summary {
   color: #963143;
@@ -493,6 +483,7 @@ input:not([type="checkbox"]),
 select,
 textarea {
   width: 100%;
+  max-width: 100%;
   border: 1px solid #9faba0;
   border-radius: 7px;
   margin-top: 5px;
@@ -511,6 +502,7 @@ input[type="checkbox"] {
 }
 textarea {
   min-height: 105px;
+  resize: vertical;
 }
 .pair {
   gap: 14px;
@@ -546,7 +538,10 @@ form p[role] {
 dialog {
   margin: auto;
   color: var(--green);
-  max-width: min(460px, 95vw);
+  max-width: min(460px, 92vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 dialog::backdrop {
   background: #061b18bb;
@@ -558,7 +553,7 @@ aside {
 }
 @media (max-width: 1100px) {
   header .wrap {
-    height: 74px;
+    min-height: 74px;
   }
   .toggle {
     display: block;
@@ -573,15 +568,24 @@ aside {
     flex-direction: column;
     inset: 100% 0 auto;
     background: #0b241c;
-    padding: 25px;
-    gap: 12px;
+    padding: 16px 5% max(16px, env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    gap: 6px;
     font-size: 16px;
   }
   nav a {
-    padding: 8px;
+    padding: 8px 12px;
+    min-height: 44px;
+    text-align: center;
+  }
+  nav a[aria-current]:not(.btn):after {
+    bottom: 2px;
   }
   .hero .wrap {
     width: 90%;
+    padding-block: clamp(46px, 6vw, 65px);
   }
   .hero h1 {
     font-size: 6.5vw;
@@ -590,10 +594,11 @@ aside {
     max-width: 48vw;
   }
   .hero .btn {
-    padding: 0 19px;
+    padding: 0 16px;
+    font-size: 14px;
   }
   .hero > img {
-    object-position: 61% center;
+    object-position: 69% center;
   }
   .hero:before {
     background: linear-gradient(
@@ -622,7 +627,7 @@ aside {
 }
 @media (max-width: 760px) {
   header .wrap {
-    height: 66px;
+    min-height: 66px;
   }
   .logo {
     font-size: 24px;
@@ -631,34 +636,39 @@ aside {
     width: 32px;
   }
   .hero .wrap {
-    padding: 48px 0 28px;
+    padding: clamp(28px, 10vw, 48px) 0 28px;
     text-align: center;
   }
+  .hero {
+    --scene-gap: clamp(192px, 61vw, 305px);
+  }
   .hero > img {
-    height: 51% !important;
+    height: calc(var(--scene-gap) + 118px) !important;
     top: auto !important;
     object-position: 84% center;
   }
   .hero:before {
+    top: auto;
+    height: calc(var(--scene-gap) + 120px);
     background: linear-gradient(
-      #051716 49%,
-      #05171688 52%,
-      transparent 57%,
-      #02181408 73%,
-      #041918f7 92%
+      #051716 1%,
+      #05171688 6%,
+      transparent 16%,
+      #02181408 53%,
+      #041918f7 87%
     );
   }
   .hero:after {
     display: none;
   }
   .hero h1 {
-    font-size: 10.3vw;
+    font-size: clamp(30px, 10.3vw, 64px);
     margin: 15px 0;
   }
   .hero p {
     font-size: 14px;
     line-height: 1.65;
-    max-width: 425px;
+    max-width: 460px;
     margin: 16px auto;
   }
   .eyebrow,
@@ -678,7 +688,7 @@ aside {
   }
   .btn,
   .hero .btn {
-    font-size: 13px;
+    font-size: 14px;
     padding: 0 15px;
     min-height: 48px;
     gap: 7px;
@@ -687,7 +697,7 @@ aside {
     width: 17px;
   }
   .timer {
-    margin-top: clamp(225px, 61vw, 305px);
+    margin-top: var(--scene-gap);
   }
   .timer .eyebrow:after {
     display: none;
@@ -695,20 +705,23 @@ aside {
   .clock b {
     font-size: 31px;
   }
-  .clock span {
-    padding: 0 14px;
-    font-size: 9px;
+  .clock {
+    max-width: 380px;
+    margin-inline: auto;
   }
+  .clock span,
+  .clock span:first-child,
   .clock span:last-child {
-    padding-right: 0;
+    min-width: 0;
+    flex: 1;
+    padding: 0 2px;
+    font-size: clamp(8px, 2.45vw, 10px);
+    letter-spacing: 0.08em;
   }
-  .numbers,
   .foot {
     grid-template-columns: 1fr 1fr;
   }
-  .numbers > div:nth-child(3) {
-    border: 0;
-  }
+
   .numbers strong {
     font-size: 36px;
   }
@@ -765,15 +778,6 @@ aside {
     font-size: 15px;
   }
 }
-@media (max-width: 390px) {
-  .hero .btn {
-    font-size: 12px;
-    padding: 0 11px;
-  }
-  .clock span {
-    padding: 0 11px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   *,
   *:before,
@@ -812,103 +816,6 @@ aside {
 }
 .amount {
   overflow-wrap: anywhere;
-}
-
-nav {
-  gap: clamp(15px, 1.8vw, 36px);
-}
-nav .btn {
-  margin: 0;
-}
-.shopping .shophead {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: 6%;
-}
-.shophead img {
-  border-radius: 14px;
-  width: 100%;
-}
-.disclose {
-  font-size: 14px;
-  margin: 24px auto;
-}
-.filters {
-  display: flex;
-  align-items: end;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin: 25px 0;
-}
-.filters label {
-  flex: 1;
-  min-width: 150px;
-  margin: 0;
-}
-.filters a {
-  padding: 9px 0;
-}
-.filters .btn {
-  min-height: 51px;
-}
-.shopempty {
-  border-radius: 16px;
-  padding: 42px 20px;
-  text-align: center;
-  background:
-    linear-gradient(#071f19cc, #071f19e8),
-    url("/gifts.webp") center/cover;
-}
-.shopempty svg {
-  margin: auto;
-  color: var(--gold);
-  width: 32px;
-  height: 32px;
-}
-.shopping .cards article {
-  width: 100%;
-  padding: 26px;
-  margin: 0;
-  min-width: 0;
-}
-.shopping article .offer {
-  padding: 20px 0 0;
-  margin-top: 20px;
-  border: 0;
-  border-radius: 0;
-  border-top: 1px solid #c2ab79;
-}
-.offer .btn {
-  margin-top: 15px;
-}
-.offer small {
-  margin-top: 8px;
-}
-@media (max-width: 760px) {
-  .shopping .shophead {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-  .filters {
-    gap: 10px;
-  }
-  .filters label {
-    min-width: 135px;
-  }
-  .hero .btn {
-    padding-inline: 11px;
-    font-size: 12px;
-  }
-  .shopping .cards {
-    margin-top: 20px;
-  }
-}
-@media (max-width: 380px) {
-  .hero .btn {
-    padding-inline: 9px;
-    gap: 5px;
-  }
 }
 
 .write.banner {
@@ -1019,5 +926,485 @@ nav .btn {
   }
   .write.banner {
     padding: 20px 5%;
+  }
+}
+
+.numbers {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 900px;
+}
+.numbers > div:nth-child(3) {
+  border-left: 1px solid #cbae7780;
+}
+.resultPanel {
+  padding: clamp(32px, 5vw, 82px);
+  border-radius: 20px;
+  background:
+    linear-gradient(90deg, #071f1af5, #081e19d9 45%, #081e1930),
+    url("/gifts.webp") center/cover;
+  box-shadow: inset 0 0 0 1px #d9b76e55;
+}
+.resultPanel h2,
+.resultPanel p {
+  max-width: 620px;
+  width: 62%;
+}
+.resultPanel .clock {
+  margin: 28px 0 10px;
+  justify-content: flex-start;
+}
+.resultPanel .btn {
+  margin-top: 22px;
+}
+.resultPanel + p {
+  margin-top: 30px;
+}
+.howSteps .steps svg {
+  color: #966224;
+}
+.howSteps {
+  text-align: center;
+}
+.cards .eyebrow {
+  margin-top: 20px;
+}
+.cards article > svg {
+  margin: auto;
+  color: #a62332;
+}
+.cards article {
+  text-align: center;
+  width: 100%;
+}
+#manage {
+  border: none;
+  text-align: center;
+  padding: 0;
+  margin: 12px auto 0;
+}
+#manage form {
+  text-align: left;
+}
+#manage summary {
+  font-size: 14px;
+}
+.seal {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 64px;
+  height: 64px;
+  color: var(--gold);
+  background: var(--wine);
+  margin: 5px auto 22px;
+  border: 4px double var(--gold);
+}
+.success strong {
+  display: block;
+  background: #f4ead7;
+  padding: 12px;
+  border-radius: 8px;
+}
+.reviewCounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 12px;
+  margin: 28px 0;
+}
+.reviewCounts div {
+  padding: 16px;
+  background: #f1e8d6;
+  border-radius: 8px;
+  text-transform: capitalize;
+}
+.reviewCounts b {
+  display: block;
+  font-size: 26px;
+}
+@media (max-width: 760px) {
+  .numbers {
+    gap: 4px;
+  }
+  .numbers > div {
+    font-size: clamp(11px, 3.15vw, 14px);
+  }
+  .numbers svg {
+    width: 28px;
+  }
+  .resultPanel {
+    text-align: center;
+    padding: 36px 16px;
+    background:
+      linear-gradient(#061e18ca, #061e18e0),
+      url("/gifts.webp") center/cover;
+  }
+  .resultPanel h2,
+  .resultPanel p {
+    width: 100%;
+  }
+  .resultPanel .clock {
+    justify-content: center;
+  }
+
+  .resultPanel .clock b {
+    font-size: 27px;
+  }
+}
+
+.cards .publicLetter {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  text-align: left;
+  padding: 32px clamp(20px, 2.3vw, 36px) 24px;
+  border-radius: 10px;
+  box-shadow: 0 8px 22px #43270a08;
+}
+.publicLetter .stamp {
+  position: absolute;
+  right: 18px;
+  top: 19px;
+  width: 45px;
+  height: 54px;
+  margin: 0;
+}
+.publicLetter .stamp svg {
+  width: 26px;
+  height: 26px;
+}
+.publicLetter .stamp span {
+  font-size: 12px;
+}
+.letterRef {
+  letter-spacing: 0.1em;
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: #805619;
+  padding-right: 45px;
+}
+.publicLetter h3 {
+  font-size: 36px;
+  font-style: italic;
+  margin: 26px 0 10px;
+}
+.publicLetter p {
+  white-space: pre-line;
+  font-size: 16px;
+  line-height: 1.9;
+  margin: 0 0 24px;
+}
+.postmark {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px dashed #c8b18b;
+  padding-top: 16px;
+  margin-top: auto;
+  color: #755631;
+}
+.outcome h4 {
+  font-weight: 800;
+  color: #992337;
+  margin-bottom: 12px;
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.pagination a {
+  padding: 10px;
+}
+.foot a[href^="mailto:"],
+a[href^="mailto:"] {
+  overflow-wrap: anywhere;
+}
+
+.cards:has(article:only-child) {
+  grid-template-columns: minmax(0, 620px);
+  justify-content: center;
+}
+.cards:has(article:nth-child(2):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 500px));
+  justify-content: center;
+}
+@media (max-width: 760px) {
+  .cards:has(article:nth-child(2):last-child) {
+    grid-template-columns: 1fr;
+  }
+}
+.publicLetter .letterRef {
+  padding-right: 47px;
+}
+
+/* Keep text and input controls inside their grid tracks when the viewport narrows. */
+:is(
+    .wrap,
+    .pair,
+    .foot,
+    .split,
+    .steps,
+    .cards,
+    .numbers,
+    .reviewCounts,
+    .actions
+  )
+  > * {
+  min-width: 0;
+}
+:is(h1, h2, h3, summary, aside, .eyebrow, .numbers, .steps, dialog) {
+  overflow-wrap: anywhere;
+}
+:is(button, a).btn svg,
+.toggle {
+  flex-shrink: 0;
+}
+dialog button[aria-label="Close"] {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -12px 0 0 auto;
+}
+dialog .btn {
+  margin: 5px 6px 0 0;
+}
+:where(input, textarea, select, summary, button) {
+  scroll-margin-block: 16px;
+}
+.foot > div:first-child {
+  min-width: 0;
+}
+@media (max-width: 1100px) and (max-height: 520px) and (min-width: 500px) {
+  nav.open {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 20px;
+    padding-block: 10px;
+  }
+  nav.open a {
+    justify-self: center;
+  }
+}
+@media (max-width: 760px) {
+  .eyebrow span {
+    width: clamp(14px, 8vw, 50px);
+  }
+  .hero .btn {
+    font-size: clamp(12px, 3.3vw, 14px);
+    padding-inline: clamp(9px, 2.6vw, 16px);
+  }
+  .foot > div:not(:first-child) a {
+    padding-block: 10px;
+    min-height: 44px;
+  }
+  .foot {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 18px 12px;
+  }
+  .foot > div:first-child {
+    grid-column: 1/-1;
+  }
+  footer {
+    padding-block: 36px max(22px, env(safe-area-inset-bottom));
+  }
+  .admin details {
+    padding: 12px;
+  }
+  .admin summary {
+    font-size: 16px;
+  }
+  .admin form .btn {
+    width: 100%;
+  }
+  .pagination {
+    gap: 16px;
+    font-size: 14px;
+  }
+  .banner h1 {
+    font-size: clamp(34px, 9.5vw, 50px);
+  }
+  .hero .clock {
+    justify-content: center;
+  }
+  .steps {
+    gap: 20px 14px;
+  }
+}
+@media (max-width: 370px) {
+  .logo {
+    font-size: clamp(19px, 6.5vw, 24px);
+    gap: 6px;
+  }
+  .logo svg {
+    width: 28px;
+  }
+  .hero .btn {
+    gap: 5px;
+  }
+  .letter {
+    padding-inline: 15px;
+  }
+  .letter h2 {
+    font-size: 32px;
+  }
+  .steps h3 {
+    font-size: 22px;
+  }
+  .foot {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .foot > div:not(:first-child) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 18px;
+  }
+  footer small {
+    margin-top: 16px;
+  }
+  .reviewCounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .reviewCounts div {
+    padding: 10px;
+    font-size: 14px;
+  }
+  .resultPanel {
+    padding-inline: 12px;
+  }
+  h2 {
+    font-size: clamp(30px, 10vw, 37px);
+  }
+  .eyebrow {
+    gap: 7px;
+    letter-spacing: 0.17em;
+  }
+}
+@media (max-width: 315px) {
+  .hero .actions,
+  .final .actions {
+    flex-direction: column;
+  }
+  .hero .btn,
+  .final .btn {
+    width: 100%;
+  }
+  .steps {
+    grid-template-columns: 1fr;
+  }
+  .clock span,
+  .clock span:first-child,
+  .clock span:last-child {
+    letter-spacing: 0;
+  }
+  .numbers > div {
+    font-size: 10px;
+  }
+  .pagination {
+    gap: 8px;
+    font-size: 13px;
+  }
+}
+/* Keep the village and both actions together on phones turned sideways. */
+@media (min-width: 500px) and (max-width: 1100px) and (max-height: 520px) and (orientation: landscape) {
+  header .wrap {
+    min-height: 56px;
+  }
+  .logo svg {
+    height: 42px;
+  }
+  .hero .wrap {
+    text-align: left;
+    padding-block: 24px;
+  }
+  .hero > img {
+    height: 100% !important;
+    object-position: 70% center;
+  }
+  .hero:before {
+    inset: 0;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      #021816ee,
+      #041918b0 48%,
+      transparent 85%
+    );
+  }
+  .hero .eyebrow,
+  .hero .actions,
+  .hero .clock {
+    justify-content: flex-start;
+  }
+  .hero .eyebrow span:first-child {
+    display: none;
+  }
+  .hero h1 {
+    font-size: clamp(32px, 6.3vw, 54px);
+    margin: 10px 0;
+  }
+  .hero p {
+    max-width: min(55vw, 455px);
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 10px 0;
+  }
+  .hero .actions {
+    margin-top: 15px;
+    gap: 9px;
+  }
+  .hero .btn {
+    min-height: 44px;
+    font-size: 13px;
+    padding: 0 12px;
+    gap: 6px;
+  }
+  .timer {
+    margin-top: 18px;
+  }
+  .hero .clock {
+    margin: 6px 0 0;
+    width: min(58vw, 330px);
+  }
+  .hero .clock b {
+    font-size: 26px;
+  }
+  .hero .clock span {
+    flex: 1;
+    padding: 0 3px;
+    font-size: 9px;
+  }
+  .banner {
+    padding-block: 24px;
+  }
+  .section {
+    padding-block: 34px;
+  }
+}
+/* Centre the full illustration on ultrawide monitors, fading its edges into evergreen. */
+@media (min-width: 1921px) {
+  .hero > img {
+    max-width: 2100px;
+    margin-inline: auto;
+    object-position: center 25%;
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 10%,
+      #000 90%,
+      transparent
+    );
+  }
+  .hero:after {
+    background: radial-gradient(
+      circle at calc(50% + 560px) 13%,
+      #ffc35922,
+      transparent 9%
+    );
   }
 }

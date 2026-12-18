@@ -1,4 +1,3 @@
-import { Shopping, type Filters } from "../shopping";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import {
@@ -14,40 +13,23 @@ import {
   TreePine,
   NotebookPen,
 } from "lucide-react";
-import {
-  nav,
-  policies,
-  money,
-  type Campaign,
-  type PublicWish,
-} from "../../lib/shared";
-import { campaign, report, q, env, type Report, local } from "../../lib/db";
-import { drafts, faq, intro } from "../../lib/content";
-import {
-  Action,
-  MenuBar,
-  Share,
-  Clock,
-  LetterForm,
-  Tracking,
-  Reveal,
-} from "../client";
+import { nav, policies, type Campaign } from "../../lib/shared";
+import { campaign, report, env, type Report } from "../../lib/db";
+import { drafts, faq, intro, officialEmail } from "../../lib/content";
+import { MenuBar, Share, Clock, LetterForm, Tracking, Reveal } from "../client";
 import Admin from "../admin";
 export const dynamic = "force-dynamic";
 type Props = {
+  searchParams: Promise<{ page?: string }>;
   params: Promise<{ path?: string[] }>;
-  searchParams: Promise<Filters>;
 };
 const pages: Record<string, string> = {
   ...nav,
   ...policies,
-  track: "Track Your Wish",
-  how: "How It Works",
   admin: "Administration",
 };
 const brand = "Be Someone’s Santa",
-  tag =
-    "A college student’s self-funded Christmas initiative. Write a wish for free.";
+  tag = "One Christmas letter can make everyday life a little easier.";
 export async function generateMetadata({ params }: Props) {
   const path = (await params).path?.join("/") || "",
     url = env.SITE_URL || "http://localhost:3000",
@@ -60,7 +42,7 @@ export async function generateMetadata({ params }: Props) {
     alternates: { canonical: url + "/" + path },
     openGraph: { title, description: tag, images: [url + "/village.webp"] },
     twitter: { card: "summary_large_image" },
-    robots: ["admin", "track"].includes(path) ? { index: false } : undefined,
+    robots: path === "admin" ? { index: false } : undefined,
   };
 }
 function Logo() {
@@ -139,10 +121,9 @@ function Hero({ c }: { c: Campaign }) {
     </section>
   );
 }
-function Stats({ r, show }: { r: Report; show: boolean }) {
+function Stats({ r }: { r: Report }) {
   const items = [
     ["Wishes submitted", r.counts.submitted, Mail],
-    ["Shortlisted", r.counts.shortlisted, ShieldCheck],
     ["Selected", r.counts.selected, Heart],
     ["Fulfilled", r.counts.fulfilled, Gift],
   ] as const;
@@ -157,64 +138,154 @@ function Stats({ r, show }: { r: Report; show: boolean }) {
           </div>
         ))}
       </div>
-      {show && <p>Personally spent on wishes · {money(r.spent)}</p>}
       <p>
-        Every wish is free to submit. I choose what I can afford to fulfil from
-        my own budget. Shopping, ads and affiliate links have no bearing on
-        selection.
+        Every letter is reviewed privately. These figures reflect the current
+        Christmas campaign.
       </p>
     </div>
   );
 }
+function ContactLink() {
+  return <a href={"mailto:" + officialEmail}>{officialEmail}</a>;
+}
 function Wall({
-  list,
-  impact = false,
-  completed = 0,
+  r,
+  results = false,
+  preview = false,
 }: {
-  list: PublicWish[];
-  impact?: boolean;
-  completed?: number;
+  r: Report;
+  results?: boolean;
+  preview?: boolean;
 }) {
-  return list.length ? (
-    <div className="cards">
-      {list.map((w) => (
-        <article key={w.id}>
-          <small>{w.status}</small>
-          <h3>Anonymous wish</h3>
-          <p>{w.summary}</p>
-          {impact ? (
-            <p>
-              {w.story}
-              <br />
-            </p>
-          ) : (
-            <details>
-              <summary>About this wish</summary>
-              <p>
-                <a href="/selection">How wishes are selected →</a>
-              </p>
-            </details>
-          )}
+  const path = results ? "/results" : "/wall";
+  return (
+    <>
+      {r.wall.length ? (
+        <div className="cards">
+          {r.wall.map((w) => (
+            <article key={w.id} className="letter publicLetter">
+              <div className="stamp" aria-hidden>
+                <TreePine />
+                <span>★</span>
+              </div>
+              <small className="letterRef">
+                Wish #{w.id.replaceAll("-", "").slice(0, 10).toUpperCase()}
+              </small>
+              <h3>Dear Santa,</h3>
+              <p>{w.summary}</p>
+              {results && (
+                <div className="outcome">
+                  <h4>{w.status}</h4>
+                  {w.story && <p>{w.story}</p>}
+                </div>
+              )}
+              <small className="postmark">
+                <Mail size={17} /> {w.submitted_month}
+              </small>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <article className="empty">
+          <Mail />
+          <h3>
+            {r.current > 1
+              ? "No more letters on this page."
+              : results
+                ? "Some gifts stay private."
+                : "There’s room here for your wish."}
+          </h3>
+          <p>
+            {results
+              ? "Only results shared with permission appear here."
+              : "The first letters will appear here once their writers approve them."}
+          </p>
+          <a href={r.current > 1 ? path : "/wish"}>
+            {r.current > 1 ? "Back to the first page" : "Make a Wish"} →
+          </a>
         </article>
-      ))}
-    </div>
-  ) : (
-    <article className="empty">
-      <Mail />
-      <h3>
-        {impact
-          ? Number(completed) > 0
-            ? "Completed wishes remain private until shared with consent."
-            : "Our first Christmas miracle is waiting to happen."
-          : "There’s room here for your wish."}
-      </h3>
-      <p>
-        {impact
-          ? "We’ll share completed wishes here with permission."
-          : "Only selected, anonymous wishes appear here with permission."}
-      </p>
-      <a href="/wish">Make a Wish →</a>
-    </article>
+      )}
+      {!preview && (r.current > 1 || r.more) && (
+        <div className="pagination">
+          {r.current > 1 && (
+            <a rel="prev" href={path + "?page=" + (r.current - 1)}>
+              ← Previous
+            </a>
+          )}
+          <span>Page {r.current}</span>
+          {r.more && (
+            <a rel="next" href={path + "?page=" + (r.current + 1)}>
+              Next →
+            </a>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+function Results({
+  c,
+  r,
+  preview = false,
+}: {
+  c: Campaign;
+  r: Report;
+  preview?: boolean;
+}) {
+  const planned = new Date(
+    c.announcement_date + "T00:00:00+05:30",
+  ).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+  return (
+    <>
+      <div className="resultPanel dark">
+        <div className="eyebrow">
+          <Star size={16} fill="currentColor" /> Christmas results
+        </div>
+        <h2>
+          {c.published_at
+            ? "The results are here."
+            : "News from the North Pole."}
+        </h2>
+        {c.published_at ? (
+          <p>
+            Selected applicants have been contacted privately. Only results
+            shared with permission appear here.
+          </p>
+        ) : (
+          <>
+            <p>
+              Results are planned for {planned}. We’ll email the person who
+              submitted each shortlisted wish privately.
+            </p>
+            <Clock year={c.year} target={c.announcement_date} />
+          </>
+        )}
+        {preview && (
+          <a className="btn outline" href="/results">
+            {c.published_at ? "View results" : "See announcement"}{" "}
+            <ArrowRight />
+          </a>
+        )}
+      </div>
+      {!preview && (
+        <>
+          <p className="center">
+            Submitting a wish does not guarantee selection or fulfilment.
+          </p>
+          {c.published_at && (
+            <>
+              <Stats r={r} />
+              <Wall r={r} results />
+            </>
+          )}
+        </>
+      )}
+    </>
   );
 }
 function Picture({ name, alt }: { name: string; alt: string }) {
@@ -234,17 +305,17 @@ function Steps() {
                 [
                   "Write your wish",
                   "Private review",
-                  "Choose a wish",
-                  "Deliver the gift",
+                  "Selection",
+                  "Gift delivery",
                 ][i]
               }
             </h3>
             {
               [
                 "Write a short Christmas letter.",
-                "I review letters privately and email shortlisted applicants only if needed.",
-                "I choose verified needs within my personal budget.",
-                "I arrange the gift and record the outcome.",
+                "We read each letter privately. For a child’s wish, we contact only their parent or legal guardian.",
+                "We weigh urgency, likely benefit and what we can arrange.",
+                "We arrange the gift and update the applicant privately.",
               ][i]
             }
           </div>
@@ -252,12 +323,12 @@ function Steps() {
       </div>
       <p>
         Submitting a wish does not guarantee selection or fulfilment.{" "}
-        <a href="/selection">Read our selection policy</a>
+        <a href="/terms">How selection works</a>
       </p>
     </>
   );
 }
-function Meaning() {
+function Meaning({ about = false }: { about?: boolean }) {
   return (
     <div className="split">
       <Picture
@@ -268,15 +339,19 @@ function Meaning() {
         <div className="eyebrow">Behind the letters</div>
         <h2>A warm coat. A schoolbook. A little breathing room.</h2>
         <p>
-          Christmas can mean receiving a gift. It can also mean noticing what
-          someone else needs. A coat can make the walk to school easier. A book
-          can help a student keep up with class.
+          A coat can make the walk to school warmer. A book can help a child
+          follow along in class. Be Someone’s Santa starts with a simple
+          question. What would make this Christmas a little easier?
         </p>
         <p>
-          You don’t need to be Santa Claus to make someone’s Christmas wish come
-          true.
+          Write a letter in your own words, or share the initiative with someone
+          who might like to write one.
         </p>
-        <a href="/about">About the initiative →</a>
+        {about ? (
+          <a href="/how">How it works →</a>
+        ) : (
+          <a href="/about">About the initiative →</a>
+        )}
       </div>
     </div>
   );
@@ -286,16 +361,15 @@ function PromiseText() {
     <>
       <h2>Our promise</h2>
       <p>
-        Genuine needs come first. We protect each applicant’s dignity and
-        privacy, publish honest records and never invent impact. We cannot
-        promise fulfilment. Participation is always voluntary.
+        We read each letter with care. We consider what the gift would mean in
+        everyday life, how urgently it’s needed and whether we can arrange it.
       </p>
       <p>
-        I’m a college student running this initiative independently. I pay for
-        selected gifts myself. It’s free to apply, and no one ever needs to view
-        ads, click links or buy anything.
+        Your letter stays private. If you’d like to share an anonymous version,
+        you’ll see the wording first. You can decline without affecting your
+        wish.
       </p>
-      <a href="/selection">How I select wishes →</a>
+      <a href="/terms">How we select wishes →</a>
     </>
   );
 }
@@ -326,9 +400,9 @@ function Home({ c, r }: { c: Campaign; r: Report }) {
         </div>
         <h2>The story so far.</h2>
         <div className="wrap">
-          <Stats r={r} show={c.publish_spending} />
-          <a className="more" href="/impact">
-            Explore our impact <ArrowRight />
+          <Stats r={r} />
+          <a className="more" href="/how">
+            How it works <ArrowRight />
           </a>
         </div>
       </section>
@@ -345,19 +419,14 @@ function Home({ c, r }: { c: Campaign; r: Report }) {
       </section>
       <section className="wrap section center">
         <h2>Christmas Wish Wall</h2>
-        <Wall list={r.wall.slice(0, 3)} />
+        <Wall r={r} preview />
         <a className="more" href="/wall">
           Visit the Wish Wall →
         </a>
       </section>
 
-      <section className="wrap center section">
-        <h2>Christmas miracles</h2>
-        <Wall
-          impact
-          completed={r.counts.fulfilled}
-          list={r.wall.filter((w) => w.status === "Fulfilled").slice(0, 3)}
-        />
+      <section className="wrap">
+        <Results c={c} r={r} preview />
       </section>
       <section className="wrap split section">
         <div>
@@ -371,9 +440,7 @@ function Home({ c, r }: { c: Campaign; r: Report }) {
       <section className="section">
         <FAQ c={c} />
       </section>
-      <section className="wrap section center">
-        <Shopping preview />
-      </section>
+
       <section className="dark section center final">
         <h2>
           You may not be able to change the whole world, but you can change
@@ -396,14 +463,14 @@ export default async function Page({ params, searchParams }: Props) {
   if (!Object.hasOwn(pages, p)) notFound();
   const c = await campaign();
   if (!c) throw Error("No active campaign");
-  const filters = await searchParams;
-  const selected =
-    p === "impact" && /^\d{4}$/.test(filters.year || "")
-      ? await campaign(Number(filters.year))
-      : c;
-  if (!selected) notFound();
-  const year = selected.year,
-    r = await report(year);
+  const year = c.year;
+  const requested =
+    p === "wall" || p === "results" ? (await searchParams).page : undefined;
+  const current =
+    requested && /^[1-9]\d{0,5}$/.test(requested) ? Number(requested) : 1;
+  const r = ["", "results", "wall", "admin"].includes(p)
+    ? await report(year, p, current)
+    : undefined;
   const policy = Object.hasOwn(policies, p);
   const today = new Date(new Date().getTime() + 19800000)
     .toISOString()
@@ -419,7 +486,7 @@ export default async function Page({ params, searchParams }: Props) {
       {c.announcement && <aside>{c.announcement}</aside>}
       <main>
         {!p ? (
-          <Home c={c} r={r} />
+          <Home c={c} r={r!} />
         ) : (
           <>
             <div className={p === "wish" ? "banner dark write" : "banner dark"}>
@@ -431,15 +498,17 @@ export default async function Page({ params, searchParams }: Props) {
             <section
               className={
                 (p === "wish" ? "section write-area " : "section ") +
-                (policy || ["wish", "track"].includes(p) ? "narrow" : "wrap")
+                (policy || p === "wish" ? "narrow" : "wrap")
               }
             >
               {p === "wish" && (
                 <>
-                  <p>
-                    Already sent a letter?{" "}
-                    <a href="/track">Track your wish →</a>
-                  </p>
+                  <details id="manage">
+                    <summary>
+                      Already sent a letter? Check or manage it here
+                    </summary>
+                    <Tracking />
+                  </details>
                   {today >= c.opens && today <= c.closes ? (
                     <LetterForm />
                   ) : (
@@ -450,44 +519,53 @@ export default async function Page({ params, searchParams }: Props) {
                   )}
                 </>
               )}
-              {p === "track" && <Tracking />}
-              {p === "wall" && <Wall list={r.wall} />}
-              {p === "impact" && (
+              {p === "wall" && (
                 <>
-                  <div className="actions">
-                    {(
-                      await q<{ year: number }>(
-                        "select year from campaigns order by year desc",
-                      )
-                    ).map((v) => (
-                      <a key={v.year} href={"/impact?year=" + v.year}>
-                        {v.year}
-                      </a>
-                    ))}
+                  <div className="center">
+                    <p>
+                      Letters shared with permission, in the words approved by
+                      their writers.
+                    </p>
                   </div>
-                  <Stats r={r} show={selected.publish_spending} />
-                  <Wall
-                    impact
-                    completed={r.counts.fulfilled}
-                    list={r.wall.filter((w) => w.status === "Fulfilled")}
-                  />
+                  <Wall r={r!} />
                 </>
               )}
-              {(p === "christmas-deals" || p === "gift-guide") && (
-                <Shopping guide={p === "gift-guide"} filters={filters} />
-              )}
+              {p === "results" && <Results c={c} r={r!} />}
               {p === "how" && (
                 <>
-                  <Steps />
+                  <div className="howSteps">
+                    <Steps />
+                  </div>
+                  <div className="split section">
+                    <Picture
+                      name="hands"
+                      alt="Hands passing a gift tied with ribbon"
+                    />
+                    <div>
+                      <h2>What happens next?</h2>
+                      <p>
+                        Keep your private reference. You can check your status
+                        on Make a Wish. If your letter is shortlisted, we’ll
+                        email the person who submitted it before making a final
+                        selection. For anyone under 18, that person must be
+                        their parent or legal guardian. Sharing a summary is
+                        optional.
+                      </p>
+                      <a href="/results">See the announcement →</a>
+                    </div>
+                  </div>
                   <FAQ c={c} />
                 </>
               )}
               {p === "about" && (
                 <>
-                  <Meaning />
+                  <Meaning about />
                   <div className="split section">
                     <div>
                       <PromiseText />
+                      <p>
+                        Get in touch at <ContactLink />.
+                      </p>
                     </div>
                     <Picture
                       name="team"
@@ -496,7 +574,7 @@ export default async function Page({ params, searchParams }: Props) {
                   </div>
                 </>
               )}
-              {p === "admin" && <Admin c={c} r={r} />}
+              {p === "admin" && <Admin c={c} r={r!} />}
               {policy && (
                 <>
                   <ScrollText />
@@ -504,22 +582,13 @@ export default async function Page({ params, searchParams }: Props) {
                   <p className="whitespace-pre-line">
                     {c.content[p] || drafts[p as keyof typeof drafts]}
                   </p>
-                  <a href="/contact">Contact the organizer</a>
+                  <p>
+                    Questions or deletion requests? Email <ContactLink />.
+                  </p>
+                  <p>
+                    <a href="/wish#manage">Manage or delete your letter →</a>
+                  </p>
                 </>
-              )}
-              {p === "contact" && (
-                <Action op="contact" label="Send message">
-                  <p>{c.contact}</p>
-                  <input name="website" hidden />
-                  <label>
-                    Email address
-                    <input type="email" name="contact" required />
-                  </label>
-                  <label>
-                    Message
-                    <textarea name="message" required minLength={10} />
-                  </label>
-                </Action>
               )}
             </section>
           </>
@@ -534,11 +603,7 @@ export default async function Page({ params, searchParams }: Props) {
               <Share />
             </div>
             <div>
-              {Object.entries({
-                ...nav,
-                track: "Track Your Wish",
-                how: "How It Works",
-              }).map(([k, v]) => (
+              {Object.entries(nav).map(([k, v]) => (
                 <a key={k} href={"/" + k}>
                   {v}
                 </a>
@@ -550,16 +615,12 @@ export default async function Page({ params, searchParams }: Props) {
                   {v}
                 </a>
               ))}
-              <p>
-                Campaign organizer ·{" "}
-                {c.contact || "Contact via our private form"}
-              </p>
+              <ContactLink />
+              <a href="/wish#manage">Manage your letter</a>
             </div>
           </div>
           <small>
-            Christmas scenes are AI illustrations.{" "}
-            {local ? "Local development database. " : ""}Designed and developed
-            by Naitik Goyal.
+            © {c.year} {brand} · Christmas scenes are illustrative.
           </small>
         </div>
       </footer>

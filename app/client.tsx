@@ -12,12 +12,33 @@ import {
   Copy,
   Check,
 } from "lucide-react";
+import { officialEmail } from "../lib/content";
 import { wish, nav } from "../lib/shared";
 export function MenuBar({ page }: { page: string }) {
   const [open, set] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const mobile = window.matchMedia("(max-width: 1100px)");
+    const close = () => set(false);
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        close();
+        toggle.current?.focus();
+      }
+    }
+    mobile.addEventListener("change", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      mobile.removeEventListener("change", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
   return (
     <>
       <button
+        ref={toggle}
+        aria-controls="primary-navigation"
         aria-label="Toggle navigation"
         aria-expanded={open}
         className="toggle"
@@ -25,12 +46,7 @@ export function MenuBar({ page }: { page: string }) {
       >
         {open ? <X /> : <Menu />}
       </button>
-      <nav
-        className={open ? "open" : ""}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") set(false);
-        }}
-      >
+      <nav id="primary-navigation" className={open ? "open" : ""}>
         {Object.entries(nav).map(([k, v]) => (
           <a
             key={k}
@@ -46,7 +62,7 @@ export function MenuBar({ page }: { page: string }) {
     </>
   );
 }
-export function Clock({ year }: { year: number }) {
+export function Clock({ year, target }: { year: number; target?: string }) {
   const [n, set] = useState<number>();
   useEffect(() => {
     function tick() {
@@ -54,7 +70,9 @@ export function Clock({ year }: { year: number }) {
         Math.max(
           0,
           Math.floor(
-            (Date.parse(year + "-12-25T00:00:00+05:30") - Date.now()) / 1000,
+            (Date.parse((target || year + "-12-25") + "T00:00:00+05:30") -
+              Date.now()) /
+              1000,
           ),
         ),
       );
@@ -62,11 +80,13 @@ export function Clock({ year }: { year: number }) {
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [year]);
+  }, [year, target]);
   return (
     <div className="clock">
       {n === 0
-        ? "Christmas has arrived. Our work continues."
+        ? target
+          ? "The announcement is pending. Please check back soon."
+          : "Christmas has arrived. Our work continues."
         : ["Days", "Hours", "Minutes", "Seconds"].map((v, i) => (
             <span key={v}>
               <b>
@@ -171,8 +191,7 @@ export function Action({
   reload?: boolean;
 }) {
   const [busy, set] = useState(false),
-    [msg, say] = useState(""),
-    [url, link] = useState("");
+    [msg, say] = useState("");
   return (
     <form
       method="post"
@@ -183,14 +202,12 @@ export function Action({
         data.set("op", op);
         set(true);
         say("");
-        link("");
+
         try {
           const r = await post(data);
           say(r.message);
-          link(r.url);
 
           if (reload) location.reload();
-          if (op === "contact") form.reset();
         } catch (e) {
           say(e instanceof Error ? e.message : "Please try again.");
         } finally {
@@ -204,11 +221,6 @@ export function Action({
         {busy ? "Please wait…" : label}
       </button>
       {msg && <p role="status">{msg}</p>}
-      {url && (
-        <a href={url} target="_blank" rel="noreferrer">
-          View private file
-        </a>
-      )}
     </form>
   );
 }
@@ -228,8 +240,10 @@ export function LetterForm() {
     [token, save] = useState("");
   if (token)
     return (
-      <div className="paper center" role="status">
-        <Mail className="mx-auto" />
+      <div className="paper center letter success" role="status">
+        <div className="seal">
+          <Mail />
+        </div>
         <h2>Your letter is in.</h2>
         <p>
           Save this private reference now. Use it with your email to check your
@@ -251,7 +265,9 @@ export function LetterForm() {
           >
             Copy reference
           </button>
-          <a href="/track">Track your wish →</a>
+          <a href="#manage" onClick={openManage}>
+            Manage your letter →
+          </a>
         </div>
         {error && <p>{error}</p>}
       </div>
@@ -285,15 +301,17 @@ export function LetterForm() {
           <span>★</span>
         </div>
         <h2>Dear Santa,</h2>
-        <p>
-          An adult must send this letter. For a child, a parent or guardian must
-          write on their behalf.
+        <p id="guardian-guidance">
+          Wishes are welcome at every age. For someone under 18, a parent or
+          legal guardian must submit the wish using their own name and email
+          address.
         </p>
         <div className="pair">
           <label>
             Your name
             <input
               autoComplete="name"
+              aria-describedby="guardian-guidance"
               required
               aria-invalid={!!errors.name}
               {...register("name", {
@@ -309,6 +327,7 @@ export function LetterForm() {
             <input
               type="email"
               autoComplete="email"
+              aria-describedby="guardian-guidance"
               required
               aria-invalid={!!errors.email}
               {...register("email", {
@@ -322,8 +341,8 @@ export function LetterForm() {
         </div>
         <label htmlFor="letter">My Christmas wish</label>
         <p id="safety">
-          Describe your wish without names, addresses, phone numbers, medical
-          details or other sensitive information.
+          Tell us what would help. Leave out names, ages, birthdays, schools,
+          contact details and anything else that could identify someone.
         </p>
         <textarea
           id="letter"
@@ -361,7 +380,8 @@ export function LetterForm() {
           <a href="/terms" target="_blank">
             terms
           </a>
-          . I understand my letter will be reviewed privately.
+          . If this wish is for someone under 18, I confirm I am their parent or
+          legal guardian and have used my own contact details.
         </label>
         {errors.terms && (
           <span role="alert">
@@ -374,14 +394,29 @@ export function LetterForm() {
         </button>
         {error && <p role="alert">{error}</p>}
         <small>
-          Free to enter. Fulfilment isn’t guaranteed. Shopping, ads and
-          affiliate activity never affect selection.
+          Free to enter. Fulfilment isn’t guaranteed. No account or purchase is
+          required.
         </small>
       </form>
+      <p className="center">
+        Christmas wishes are for everyone! If you&apos;re under 18, please ask a
+        parent or guardian to help submit your wish.
+      </p>
     </Reveal>
   );
 }
+function openManage() {
+  document.querySelector("#manage")?.setAttribute("open", "");
+}
 export function Tracking() {
+  useEffect(() => {
+    const handle = () => {
+      if (location.hash === "#manage") openManage();
+    };
+    handle();
+    window.addEventListener("hashchange", handle);
+    return () => window.removeEventListener("hashchange", handle);
+  }, []);
   const [state, show] = useState<{
       message: string;
       draft?: string;
@@ -444,8 +479,11 @@ export function Tracking() {
           <h3>Optional public wording</h3>
           <p className="whitespace-pre-line">{state.draft}</p>
           <p>
-            Only this anonymous wording and the result may be shared. Saying no
-            has no effect on selection.
+            This wording, an anonymous reference, the submission month and the
+            result may appear on the Wish Wall and Results page. For a child’s
+            wish, only their parent or legal guardian may approve sharing. Do
+            not approve wording that could identify a child. Saying no has no
+            effect on selection.
           </p>
           {state.allowed ? (
             <button disabled={busy} className="btn" name="revoke" value="on">
@@ -468,8 +506,8 @@ export function Tracking() {
           <summary>Delete my information</summary>
           <p>
             This removes your letter, contact details and public wording. Your
-            reference will stop working and the organizer will no longer be able
-            to contact you.
+            reference will stop working and we will no longer be able to contact
+            you about this wish.
           </p>
           <button disabled={busy} name="erase" value="confirm" className="btn">
             Delete my letter
@@ -477,7 +515,8 @@ export function Tracking() {
         </details>
       )}
       <p>
-        Lost your reference? <a href="/contact">Request deletion or help</a>.
+        Lost your reference? Email{" "}
+        <a href={"mailto:" + officialEmail}>{officialEmail}</a> for help.
       </p>
     </form>
   );

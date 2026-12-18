@@ -1,8 +1,7 @@
 import { q, user, type Report } from "../lib/db";
-import { type Campaign, states, date, money } from "../lib/shared";
+import { type Campaign, states, date } from "../lib/shared";
 import { drafts, faq, intro } from "../lib/content";
 import { Action } from "./client";
-import { Commercial } from "./commercial";
 import { Filter } from "./tools";
 function Field({
   name,
@@ -42,14 +41,8 @@ function Toggle({
     </label>
   );
 }
-function FileLink({ path }: { path: string }) {
-  return (
-    <Action op="file" label="Request private file">
-      <input type="hidden" name="path" value={path} />
-    </Action>
-  );
-}
 type Row = {
+  notes: string;
   id: string;
   applicant: string;
   email: string;
@@ -73,19 +66,48 @@ export default async function Admin({ c, r }: { c: Campaign; r: Report }) {
       </div>
     );
   const rows = await q<Row>(
-    `select w.id,w.applicant,w.email,w.letter,w.status,w.created,a.allowed,p.summary,p.published,i.story from wishes w join publication_consents a on a.wish=w.id left join public_wishes p on p.wish=w.id left join impact_stories i on i.wish=w.id where w.year=$1 and w.token is not null order by w.created desc`,
+    `select w.id,w.applicant,w.email,w.letter,w.notes,w.status,w.created,a.allowed,p.summary,p.published,i.story from wishes w join publication_consents a on a.wish=w.id left join public_wishes p on p.wish=w.id left join impact_stories i on i.wish=w.id where w.year=$1 and w.token is not null order by w.created desc`,
     [c.year],
   );
   const full = actor.role === "admin";
   return (
     <div className="admin">
       <Action op="logout" label="Sign out" reload />
-      <p>
-        {Object.entries(r.counts)
-          .map(([k, v]) => v + " " + k)
-          .join(" · ")}
-      </p>
-      <p>Personal spending · {money(r.spent)}</p>
+      <div className="reviewCounts">
+        {Object.entries(r.counts).map(([k, v]) => (
+          <div key={k}>
+            <b>{v}</b>
+            {k === "pending" ? "Pending reviews" : k}
+          </div>
+        ))}
+      </div>
+      {full && (
+        <details>
+          <summary>
+            Results · {c.published_at ? "Published" : "Private"}
+          </summary>
+          <p>
+            Planned for {c.announcement_date}. Only selected or fulfilled
+            entries with approved wording can appear. The date alone does not
+            publish anything.
+          </p>
+          <Action
+            op="results"
+            reload
+            label={c.published_at ? "Withdraw results" : "Publish results"}
+          >
+            {!c.published_at && (
+              <>
+                <input type="hidden" name="publish" value="on" />
+                <Toggle
+                  name="confirm"
+                  title="I have contacted selected applicants and reviewed the announcement."
+                />
+              </>
+            )}
+          </Action>
+        </details>
+      )}
       <h2>Review letters</h2>
       <Filter />
       {rows.map((w) => (
@@ -110,11 +132,13 @@ export default async function Admin({ c, r }: { c: Campaign; r: Report }) {
                     "?subject=Your%20Christmas%20wish"
                   }
                 >
-                  Email applicant ↗
+                  Email the person who submitted the wish ↗
                 </a>
                 <p>
-                  Ask privately only for what is necessary to verify or fulfil
-                  the shortlisted wish. Mark Contacted after sending.
+                  For a child’s wish, communicate only with their parent or
+                  legal guardian using the submission email. Never contact the
+                  child directly. If the contact is unclear, pause outreach.
+                  Mark Contacted after sending.
                 </p>
               </>
             )}
@@ -128,13 +152,27 @@ export default async function Admin({ c, r }: { c: Campaign; r: Report }) {
                 ))}
               </select>
             </label>
+            {w.status === "Shortlisted" && (
+              <Toggle
+                name="contacted"
+                title="I emailed the submitter privately. For a child’s wish, I contacted only their parent or legal guardian."
+              />
+            )}
+            <Field
+              type="area"
+              name="notes"
+              title="Internal notes · private"
+              value={w.notes || ""}
+            />
             <h3>Optional anonymous result</h3>
             <p>
               {w.allowed
                 ? "Applicant approved this wording."
                 : "Private until approved by the applicant through tracking."}{" "}
-              Changing the wording requires fresh approval. Omit all names and
-              identifying details.
+              Changing the wording requires fresh approval. For a child’s wish,
+              only a parent or legal guardian can approve sharing. Remove names,
+              contact details, schools, locations and any clues that could
+              identify the child, even with permission.
             </p>
             <Field
               name="summary"
@@ -155,7 +193,7 @@ export default async function Admin({ c, r }: { c: Campaign; r: Report }) {
             <Toggle
               name="publish"
               value={w.published}
-              title="Offer this selected or fulfilled result for private approval and publish only with consent."
+              title="Request approval for the Wish Wall and Results. A summary can appear on the wall after consent. Results also require campaign publication."
             />
           </Action>
           {full && (
@@ -172,58 +210,6 @@ export default async function Admin({ c, r }: { c: Campaign; r: Report }) {
       {full && (
         <>
           <details>
-            <summary>Personal spending</summary>
-            <Action op="expense" reload label="Record expense">
-              <Field name="amount" title="Actual amount spent ₹" />
-              <Field name="reference" title="Unique bookkeeping reference" />
-              <Field name="description" title="Private description" />
-              <label>
-                Expense wish
-                <select name="id">
-                  <option value="">Choose wish</option>
-                  {rows
-                    .filter(
-                      (w) =>
-                        states.indexOf(w.status) >= 4 &&
-                        states.indexOf(w.status) <= 5,
-                    )
-                    .map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.applicant} · {w.id.slice(0, 8)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <Field
-                name="receipt"
-                type="file"
-                title="Private receipt (JPG, PNG, WebP ≤3 MB)"
-              />
-            </Action>
-            {(
-              await q(
-                "select path,description,amount,reference from personal_expenses e join wishes w on e.wish=w.id where w.year=$1",
-                [c.year],
-              )
-            ).map((e) => (
-              <div key={e.reference}>
-                {money(e.amount)} ·{e.description}
-                {e.path && <FileLink path={e.path} />}
-              </div>
-            ))}
-          </details>
-          <details>
-            <summary>Organizer inbox</summary>
-            {(
-              await q("select * from contact_messages order by created desc")
-            ).map((m) => (
-              <article key={m.id}>
-                {date(m.created)} · {m.contact}
-                <p>{m.message}</p>
-              </article>
-            ))}
-          </details>
-          <details>
             <summary>Campaign & policies</summary>
             <Action op="settings" reload>
               <Field
@@ -238,20 +224,17 @@ export default async function Admin({ c, r }: { c: Campaign; r: Report }) {
                 type="date"
                 value={c.closes}
               />
-              <Field
-                name="organizerContact"
-                title="Public organizer email"
-                value={c.contact}
-              />
+
               <Field
                 name="announcement"
                 title="Announcement"
                 value={c.announcement}
               />
-              <Toggle
-                name="publish_spending"
-                title="Show total personal spending publicly"
-                value={c.publish_spending}
+              <Field
+                type="date"
+                name="announcement_date"
+                title="Planned results date"
+                value={c.announcement_date}
               />
               {Object.entries({ intro, faq, ...drafts }).map(([k, v]) => (
                 <Field
@@ -267,7 +250,6 @@ export default async function Admin({ c, r }: { c: Campaign; r: Report }) {
               <Field name="year" title="Campaign year" type="number" />
             </Action>
           </details>
-          <Commercial year={c.year} />
         </>
       )}
       <h3>Recent activity</h3>

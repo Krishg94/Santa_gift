@@ -1,51 +1,17 @@
 import { q, tx, campaign, env, local, supa, user, hash } from "../../lib/db";
-import {
-  wish,
-  contact,
-  price,
-  short,
-  long,
-  states,
-  policies,
-} from "../../lib/shared";
-import { manage } from "../../lib/shop";
-import { randomBytes, randomUUID } from "node:crypto";
+import { wish, contact, states, policies } from "../../lib/shared";
+import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
-import sharp from "sharp";
 import { z } from "zod";
 const result = (message: string, more: object = {}) =>
   Response.json({ message, ...more });
 const bad = (message: string) => Response.json({ message }, { status: 400 });
-const paise = (v: string) => Math.round(Number(price.parse(v)) * 100);
 const today = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
 const moderated = z
   .string()
   .trim()
   .max(800)
   .refine((v) => !/@|https?:|www\.|(?:\d[\s-]*){7}/i.test(v));
-async function upload(file: File, pub = false) {
-  if (!file?.size) return null;
-  if (
-    file.size > 3145728 ||
-    !["image/jpeg", "image/png", "image/webp"].includes(file.type)
-  )
-    throw Error();
-  const img = sharp(await file.arrayBuffer(), { limitInputPixels: 20000000 });
-  if (!["jpeg", "png", "webp"].includes((await img.metadata()).format || ""))
-    throw Error();
-  const bytes = await img
-    .rotate()
-    .resize({ width: 1800, withoutEnlargement: true })
-    .webp()
-    .toBuffer();
-  const bucket = supa().storage.from(pub ? "approved" : "evidence"),
-    path = randomUUID() + ".webp";
-  const { error } = await bucket.upload(path, bytes, {
-    contentType: "image/webp",
-  });
-  if (error) throw error;
-  return pub ? "/api/media?file=" + path : path;
-}
 export async function POST(req: Request) {
   try {
     if (
@@ -54,7 +20,7 @@ export async function POST(req: Request) {
           (local
             ? "http://" + req.headers.get("host")
             : new URL(req.url).origin)) ||
-      Number(req.headers.get("content-length")) > 4000000
+      Number(req.headers.get("content-length")) > 65536
     )
       return bad("Invalid origin or request size.");
     const form = await req.formData(),
@@ -67,8 +33,10 @@ export async function POST(req: Request) {
       )
     )
       return bad("Local preview only.");
+    if (Array.from(form.values()).some((v) => typeof v !== "string"))
+      return bad("Only text fields are accepted.");
     const ip =
-      req.headers.get("x-vercel-forwarded-for") ||
+      req.headers.get("cf-connecting-ip") ||
       req.headers.get("x-real-ip") ||
       "local";
     const [limit] = await q(
@@ -77,15 +45,12 @@ export async function POST(req: Request) {
         hash(
           ip +
             Math.floor(Date.now() / 600000) +
-            (["submit", "login", "track", "contact"].includes(op)
-              ? op
-              : "other"),
+            (["submit", "login", "track"].includes(op) ? op : "other"),
         ),
       ],
     );
     if (
-      Number(limit.n) >
-        (["submit", "login", "contact"].includes(op) ? 6 : 60) ||
+      Number(limit.n) > (["submit", "login"].includes(op) ? 6 : 60) ||
       d.website
     )
       return bad("Please wait ten minutes before trying again.");
@@ -131,14 +96,6 @@ export async function POST(req: Request) {
             "This wish is already on file. Use your private reference to track it.",
           );
     }
-    if (op === "contact") {
-      await q("insert into contact_messages(contact,message) values($1,$2)", [
-        contact.parse(d.contact),
-        long.parse(d.message),
-      ]);
-      return result("Your message has reached the organizer’s inbox.");
-    }
-
     if (op === "track") {
       return await tx(async (sql) => {
         const [w] = await sql<{
@@ -177,7 +134,7 @@ export async function POST(req: Request) {
               : d.approve
                 ? " · Sharing approved."
                 : w.status === "Not selected"
-                  ? " · Thank you for writing. I’m sorry I can’t fulfil this wish."
+                  ? " · Thank you for writing. We’re sorry we couldn’t fulfil this wish."
                   : ""),
           {
             draft,
@@ -222,24 +179,6 @@ export async function POST(req: Request) {
     const actor = await user();
     if (!actor || (actor.role !== "admin" && op !== "review"))
       return bad("Administrator access required.");
-    if (op === "file") {
-      if (
-        !(await q("select 1 from personal_expenses where path=$1", [d.path]))
-          .length
-      )
-        return bad("Receipt unavailable.");
-      const { data } = await supa()
-        .storage.from("evidence")
-        .createSignedUrl(d.path, 60);
-      if (!data) throw Error();
-      await q(
-        "insert into audit_logs(actor,action,target,year) values($1,'file',$2,$3)",
-        [actor.id, d.path, y],
-      );
-      return result("Private link expires in one minute.", {
-        url: data.signedUrl,
-      });
-    }
     return await tx(async (sql) => {
       await sql("select year from campaigns where year=$1 for update", [y]);
       if (op === "review") {
@@ -247,15 +186,33 @@ export async function POST(req: Request) {
           id = z.uuid().parse(d.id);
 
         const [w] = await sql(
-          "select w.status,w.applicant,p.summary,i.story from wishes w left join public_wishes p on p.wish=w.id left join impact_stories i on i.wish=w.id where w.id=$1 and w.year=$2 and w.token is not null for update of w",
+          "select w.status,w.applicant,w.letter,p.summary,i.story from wishes w left join public_wishes p on p.wish=w.id left join impact_stories i on i.wish=w.id where w.id=$1 and w.year=$2 and w.token is not null for update of w",
           [id, y],
         );
         if (!w || (w.status === "Fulfilled" && status !== w.status))
           return bad("This record cannot be reopened.");
+        if (status !== w.status) {
+          if (
+            status === "Contacted" &&
+            (w.status !== "Shortlisted" || d.contacted !== "on")
+          )
+            return bad(
+              "Shortlist first, then confirm you sent the private email.",
+            );
+          if (status === "Selected" && w.status !== "Contacted")
+            return bad(
+              "Contact the shortlisted applicant privately and save Contacted before selecting.",
+            );
+          if (status === "Fulfilled" && w.status !== "Selected")
+            return bad(
+              "Select the contacted applicant before marking fulfilled.",
+            );
+        }
         const summary = moderated.parse(d.summary || ""),
           story = status === "Fulfilled" ? moderated.parse(d.story || "") : "";
         const text = (summary + " " + story).toLowerCase();
         if (
+          (w.letter && text.includes(w.letter.trim().toLowerCase())) ||
           (w.applicant &&
             text.includes(w.applicant.toLowerCase()) &&
             w.applicant.length > 1) ||
@@ -267,7 +224,13 @@ export async function POST(req: Request) {
           return bad(
             "Use anonymous wording, select a result and confirm the privacy review.",
           );
-        await sql("update wishes set status=$1 where id=$2", [status, id]);
+        if (status !== w.status)
+          await sql("update wishes set status=$1 where id=$2", [status, id]);
+        if (d.notes !== undefined)
+          await sql("update wishes set notes=$1 where id=$2", [
+            z.string().trim().max(2000).parse(d.notes),
+            id,
+          ]);
         if (!d.publish || summary !== w.summary || story !== (w.story || ""))
           await sql(
             "update publication_consents set allowed=false where wish=$1",
@@ -290,36 +253,30 @@ export async function POST(req: Request) {
       } else if (op === "erase") {
         if (!d.confirm) return bad("Confirm deletion first.");
         await sql("select erase_letter($1)", [z.uuid().parse(d.id)]);
-      } else if (op === "expense") {
-        if (
-          !(
-            await sql(
-              "select id from wishes where year=$1 and id=$2 and status between 'Selected' and 'Fulfilled'",
-              [y, z.uuid().parse(d.id)],
-            )
-          ).length
-        )
-          return bad("Select an eligible wish.");
-        await sql(
-          "insert into personal_expenses(wish,amount,description,reference,path) values($1,$2,$3,$4,$5)",
-          [
-            d.id,
-            paise(d.amount),
-            short.parse(d.description),
-            short.parse(d.reference),
-            await upload(form.get("receipt") as File),
-          ],
-        );
+      } else if (op === "results") {
+        if (d.publish === "on") {
+          if (!d.confirm)
+            return bad("Confirm you are ready to publish results.");
+          await sql(
+            "update published_results set published_at=now(),published_by=$1 where year=$2",
+            [actor.id, y],
+          );
+        } else {
+          await sql(
+            "update published_results set published_at=null,published_by=null where year=$1",
+            [y],
+          );
+        }
       } else if (op === "settings") {
         const fields = ["intro", "faq", ...Object.keys(policies)];
         await sql(
-          "update campaigns set announcement=$1,contact=$2,opens=$3,closes=$4,publish_spending=$5,content=$6::text::jsonb where year=$7",
+          "update campaigns set announcement=$1,opens=$2,closes=$3,content=$4::text::jsonb where year=$5",
           [
             d.announcement.slice(0, 400),
-            d.organizerContact ? contact.parse(d.organizerContact) : "",
+
             d.opens,
             d.closes,
-            !!d.publish_spending,
+
             JSON.stringify(
               Object.fromEntries(
                 fields.map((k) => [k, z.string().max(12000).parse(d[k])]),
@@ -328,18 +285,38 @@ export async function POST(req: Request) {
             y,
           ],
         );
+        await sql(
+          "update published_results set announcement_date=$1 where year=$2",
+          [z.iso.date().parse(d.announcement_date), y],
+        );
       } else if (op === "campaign") {
         const year = z.coerce.number().int().min(2026).max(2100).parse(d.year);
         await sql(
           "insert into campaigns(year,opens,closes) values($1,$2,$3) on conflict do nothing",
           [year, year + "-12-01", year + "-12-31"],
         );
+        await sql(
+          "insert into published_results(year,announcement_date) values($1,$2) on conflict do nothing",
+          [year, year + "-12-25"],
+        );
         await sql("update site_settings set active=$1", [year]);
-      } else if (!(await manage(sql, op, d, form, y, upload)))
-        return bad("Action unavailable.");
+      } else return bad("Action unavailable.");
       await sql(
         "insert into audit_logs(actor,action,target,year) values($1,$2,$3,$4)",
-        [actor.id, op, d.reference || d.id || d.year || null, y],
+        [
+          actor.id,
+          op === "results"
+            ? d.publish === "on"
+              ? "Published results"
+              : "Withdrew results"
+            : op,
+          op === "review" || op === "erase"
+            ? d.id
+            : op === "campaign"
+              ? d.year
+              : null,
+          y,
+        ],
       );
       return result("Saved.");
     });
@@ -350,7 +327,7 @@ export async function POST(req: Request) {
             (e.issues[0].path.join(".") || "the form") +
             " • " +
             e.issues[0].message
-        : "Unable to complete this request. Check configuration, file size and duplicate references.",
+        : "Unable to complete this request. Check your details and try again.",
     );
   }
 }
